@@ -141,7 +141,13 @@ export default {
         }
 
         if (!(await verifyPassword(password, user.password_hash))) {
-          return reply({ ok: false, code: "PASSWORD_VERIFY_FAILED" }, 401);
+          const tag = await sha256(user.password_hash);
+          return reply({
+            ok: false,
+            code: "PASSWORD_VERIFY_FAILED",
+            hashTag: tag.slice(0, 12),
+            hashLength: user.password_hash.length
+          }, 401);
         }
 
         const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
