@@ -224,6 +224,142 @@ export default {
         }, 201);
       }
 
+
+      // Proxy daftar nomor dan pesan OTP
+      if (
+        (url.pathname === "/api/numbers" ||
+         url.pathname === "/api/messages") &&
+        request.method === "GET"
+      ) {
+        const user = await authenticate(request, env);
+
+        if (!user) {
+          return reply({
+            ok: false,
+            message: "Sesi tidak valid. Silakan login kembali."
+          }, 401);
+        }
+
+        if (!env.IVASMS_API_KEY) {
+          return reply({
+            ok: false,
+            message: "Konfigurasi layanan nomor belum tersedia."
+          }, 503);
+        }
+
+        const isNumbers = url.pathname === "/api/numbers";
+        const upstream = new URL(
+          isNumbers
+            ? "https://www.ivasms.com/api/v1/numbers"
+            : "https://www.ivasms.com/api/v1/messages"
+        );
+
+        const page = Number(url.searchParams.get("page") || 1);
+        const perPage = Number(url.searchParams.get("per_page") || 50);
+
+        if (
+          !Number.isInteger(page) || page < 1 ||
+          !Number.isInteger(perPage) || perPage < 1
+        ) {
+          return reply({
+            ok: false,
+            message: "Parameter halaman tidak valid."
+          }, 400);
+        }
+
+        upstream.searchParams.set("page", String(page));
+        upstream.searchParams.set(
+          "per_page",
+          String(Math.min(perPage, 100))
+        );
+
+        if (isNumbers) {
+          const range = url.searchParams.get("range_name");
+
+          if (range) {
+            upstream.searchParams.set("range_name", range);
+          }
+        } else {
+          const number = url.searchParams.get("number") || "";
+
+          if (!/^\+?[0-9]{5,20}$/.test(number)) {
+            return reply({
+              ok: false,
+              message: "Nomor telepon tidak valid."
+            }, 400);
+          }
+
+          upstream.searchParams.set("number", number);
+
+          const startDate = url.searchParams.get("start_date");
+          const endDate = url.searchParams.get("end_date");
+          const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+          if (
+            (startDate && !datePattern.test(startDate)) ||
+            (endDate && !datePattern.test(endDate))
+          ) {
+            return reply({
+              ok: false,
+              message: "Format tanggal harus YYYY-MM-DD."
+            }, 400);
+          }
+
+          if (startDate) {
+            upstream.searchParams.set("start_date", startDate);
+          }
+
+          if (endDate) {
+            upstream.searchParams.set("end_date", endDate);
+          }
+        }
+
+        let response;
+
+        try {
+          response = await fetch(upstream.toString(), {
+            method: "GET",
+            headers: {
+              "Authorization": `Bearer ${env.IVASMS_API_KEY}`,
+              "Accept": "application/json"
+            }
+          });
+        } catch {
+          return reply({
+            ok: false,
+            message: "Tidak dapat menghubungi layanan nomor."
+          }, 502);
+        }
+
+        let data;
+
+        try {
+          data = await response.json();
+        } catch {
+          return reply({
+            ok: false,
+            message: "Respons layanan tidak valid."
+          }, 502);
+        }
+
+        if (!response.ok) {
+          return reply({
+            ok: false,
+            message: "Layanan menolak permintaan.",
+            upstream_status: response.status
+          }, 502);
+        }
+
+        if (data.success !== true || !Array.isArray(data.data)) {
+          return reply({
+            ok: false,
+            message: "Format data layanan tidak sesuai."
+          }, 502);
+        }
+
+        return reply(data);
+      }
+
       return reply({ ok: false, message: "Endpoint tidak ditemukan." }, 404);
 
       } catch (error) {
