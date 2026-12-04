@@ -140,16 +140,21 @@ export default {
           return reply({ ok: false, code: "ADMIN_NOT_FOUND" }, 401);
         }
 
-        if (!(await verifyPassword(password, user.password_hash))) {
-          const tag = await sha256(user.password_hash);
-          return reply({
-            ok: false,
-            code: "PASSWORD_VERIFY_FAILED",
-            hashTag: tag.slice(0, 12),
-            hashLength: user.password_hash.length
-          }, 401);
-        }
+if (!(await verifyPassword(password, user.password_hash))) {
+  const parts = user.password_hash.split("$");
+  const salt = fromBase64(parts[2]);
+  const expected = fromBase64(parts[3]);
+  const actual = await passwordHash(password, salt, Number(parts[1]));
 
+  return reply({
+    ok: false,
+    code: "PASSWORD_DIAGNOSTIC",
+    actualLength: actual.length,
+    expectedLength: expected.length,
+    actualTag: await sha256(toBase64(actual)),
+    expectedTag: await sha256(toBase64(expected))
+  }, 401);
+}
         const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
         const token = toBase64(tokenBytes);
         const tokenHash = await sha256(token);
