@@ -21,11 +21,11 @@ function toBase64(bytes) {
 }
 
 function fromBase64(value) {
-  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  let base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  base64 += "=".repeat((4 - base64.length % 4) % 4);
   const binary = atob(base64);
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
-
 async function passwordHash(password, salt, iterations = ITERATIONS) {
   const key = await crypto.subtle.importKey(
     "raw",
