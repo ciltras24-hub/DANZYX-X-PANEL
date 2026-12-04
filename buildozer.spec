@@ -11,6 +11,7 @@ orientation = portrait
 fullscreen = 0
 android.permissions = INTERNET
 android.archs = armeabi-v7a
+p4a.branch = issue_fix
 
 [buildozer]
 log_level = 2
