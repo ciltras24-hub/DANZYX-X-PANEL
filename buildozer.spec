@@ -12,6 +12,8 @@ fullscreen = 0
 android.permissions = INTERNET
 android.archs = armeabi-v7a
 android.api = 35
+android.skip_update = True
+android.accept_sdk_license = True
 android.minapi = 23
 p4a.branch = master
 
