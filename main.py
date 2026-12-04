@@ -1,124 +1,476 @@
 import os
+import json
 import requests
-from colorama import Fore, Style, init
 
-init(autoreset=True)
+from kivy.app import App
+from kivy.lang import Builder
+from kivy.metrics import dp
+from kivy.core.window import Window
+from kivy.uix.popup import Popup
+from kivy.uix.label import Label
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.screenmanager import ScreenManager, Screen
 
-GREEN = Fore.GREEN
-RED = Fore.RED
-CYAN = Fore.CYAN
-WHITE = Fore.WHITE
+Window.clearcolor = (0.025, 0.022, 0.018, 1)
 
-API_URL = ""
-API_KEY = ""
-PROXY = None
+# Isi setelah server autentikasi dibuat.
+API_BASE = "https://danzyx-x-panel-api.nceksoiyee.workers.dev"
 
-def clear():
-    os.system("clear")
+GOLD = (1, 0.80, 0.30, 1)
 
-def banner():
-    print(GREEN + r"""
- ____   _    _   _ ______   __  __
-|  _ \ / \  | \ | |__  / | |  \/  |
-| | | / _ \ |  \| | / /| | |\/| |
-| |_| / ___ \| |\  |/ /_| |_| |  | |
-|____/_/   \_\_| \_/____|____/|_|
-""" + CYAN + "          X PANEL - TERMUX\n")
+KV = '''
+#:import dp kivy.metrics.dp
 
-def pause():
-    input(WHITE + "\nTekan ENTER untuk kembali...")
+<GoldButton@Button>:
+    background_normal: ''
+    background_color: .55, .36, .08, 1
+    color: 1, .88, .52, 1
+    bold: True
+    font_size: '14sp'
 
-def set_proxy():
-    global PROXY
-    print(CYAN + "\nCONTOH: http://127.0.0.1:8080")
-    value = input("Proxy (kosong = tanpa proxy): ").strip()
-    PROXY = {"http": value, "https": value} if value else None
-    print(GREEN + "Proxy diperbarui.")
-    pause()
+<GoldCard@BoxLayout>:
+    orientation: 'vertical'
+    padding: dp(12)
+    spacing: dp(7)
+    size_hint_y: None
+    height: dp(100)
+    canvas.before:
+        Color:
+            rgba: .065, .055, .04, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(13)]
+        Color:
+            rgba: .75, .51, .12, 1
+        Line:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(13))
+            width: 1
 
-def set_api():
-    global API_URL, API_KEY
-    API_URL = input("API URL resmi: ").strip()
-    API_KEY = input("API Key: ").strip()
-    print(GREEN + "Konfigurasi API disimpan dalam sesi ini.")
-    pause()
+<TitleLabel@Label>:
+    color: 1, .81, .35, 1
+    bold: True
+    font_size: '20sp'
+    size_hint_y: None
+    height: dp(42)
 
-def check_api():
-    if not API_URL or not API_KEY:
-        print(RED + "Atur API terlebih dahulu.")
-        pause()
-        return
+<SmallLabel@Label>:
+    color: .83, .79, .70, 1
+    font_size: '13sp'
 
-    try:
-        response = requests.get(
-            API_URL,
-            headers={"Authorization": f"Bearer {API_KEY}"},
-            proxies=PROXY,
-            timeout=15
+ScreenManager:
+    LoginScreen:
+    DashboardScreen:
+    GachaScreen:
+    WalletScreen:
+
+<LoginScreen>:
+    name: 'login'
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(24)
+        spacing: dp(13)
+        Widget:
+            size_hint_y: .5
+        TitleLabel:
+            text: '♛ DANZYX X PANEL'
+            font_size: '27sp'
+        SmallLabel:
+            text: 'YOUR VIRTUAL NUMBER. YOUR CONTROL.'
+        Widget:
+            size_hint_y: .2
+        TextInput:
+            id: username
+            hint_text: 'Username'
+            multiline: False
+            size_hint_y: None
+            height: dp(48)
+            background_color: .10, .09, .07, 1
+            foreground_color: 1, 1, 1, 1
+            hint_text_color: .65, .60, .50, 1
+            padding: dp(13)
+        TextInput:
+            id: password
+            hint_text: 'Password'
+            password: True
+            multiline: False
+            size_hint_y: None
+            height: dp(48)
+            background_color: .10, .09, .07, 1
+            foreground_color: 1, 1, 1, 1
+            hint_text_color: .65, .60, .50, 1
+            padding: dp(13)
+        GoldButton:
+            text: 'MASUK'
+            size_hint_y: None
+            height: dp(50)
+            on_release: app.login(username.text, password.text)
+        GoldButton:
+            text: 'HUBUNGI ADMIN VIA TELEGRAM'
+            size_hint_y: None
+            height: dp(45)
+            on_release: app.open_admin()
+        SmallLabel:
+            text: 'Akun hanya dibuat oleh administrator.'
+        Widget:
+            size_hint_y: .7
+
+<DashboardScreen>:
+    name: 'dashboard'
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(10)
+        spacing: dp(8)
+        ScrollView:
+            do_scroll_x: False
+            GridLayout:
+                cols: 1
+                spacing: dp(10)
+                size_hint_y: None
+                height: self.minimum_height
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(65)
+                    TitleLabel:
+                        text: '♛ DANZYX X PANEL'
+                        halign: 'left'
+                    GoldButton:
+                        text: 'LOGOUT'
+                        size_hint_x: .30
+                        on_release: app.logout()
+                GoldCard:
+                    height: dp(115)
+                    TitleLabel:
+                        text: 'HALO, DANZYX!'
+                    SmallLabel:
+                        text: 'Selamat datang di panel kamu.'
+                    SmallLabel:
+                        text: 'Status: SIAP'
+                GridLayout:
+                    cols: 3
+                    spacing: dp(6)
+                    size_hint_y: None
+                    height: dp(100)
+                    GoldCard:
+                        Label:
+                            text: '0'
+                            color: 'ffffff'
+                            font_size: '24sp'
+                            bold: True
+                        SmallLabel:
+                            text: 'Total Gacha'
+                    GoldCard:
+                        Label:
+                            text: '0'
+                            color: 'ffffff'
+                            font_size: '24sp'
+                            bold: True
+                        SmallLabel:
+                            text: 'Nomor'
+                    GoldCard:
+                        Label:
+                            text: '0'
+                            color: 'ffffff'
+                            font_size: '24sp'
+                            bold: True
+                        SmallLabel:
+                            text: 'Berhasil'
+                GoldCard:
+                    height: dp(120)
+                    TitleLabel:
+                        text: 'GASKEN GACHA BRO'
+                    SmallLabel:
+                        text: 'Pilih 4 nomor yang tersedia secara acak.'
+                    GoldButton:
+                        text: 'BUKA GASKEN GACHA BRO'
+                        on_release: app.open_gacha()
+                GoldCard:
+                    height: dp(105)
+                    TitleLabel:
+                        text: 'MENU'
+                    GoldButton:
+                        text: 'RIWAYAT TRANSAKSI'
+                        on_release: app.message('Riwayat', 'Riwayat akan tersedia setelah server tersambung.')
+                    GoldButton:
+                        text: 'PENGATURAN'
+                        on_release: app.message('Pengaturan', 'Pengaturan akun dan notifikasi.')
+                    GoldButton:
+                        text: 'TENTANG APLIKASI'
+                        on_release: app.message('Tentang', 'DANZYX X PANEL - Versi 1.0.0')
+        BoxLayout:
+            size_hint_y: None
+            height: dp(48)
+            spacing: dp(5)
+            GoldButton:
+                text: 'HOME'
+                on_release: app.go('dashboard')
+            GoldButton:
+                text: 'GACHA'
+                on_release: app.open_gacha()
+            GoldButton:
+                text: 'WALLET'
+                on_release: app.open_wallet()
+
+<GachaScreen>:
+    name: 'gacha'
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(10)
+        spacing: dp(8)
+        BoxLayout:
+            size_hint_y: None
+            height: dp(48)
+            GoldButton:
+                text: '< KEMBALI'
+                size_hint_x: .35
+                on_release: app.go('dashboard')
+            TitleLabel:
+                text: 'GASKEN GACHA BRO'
+        ScrollView:
+            do_scroll_x: False
+            GridLayout:
+                cols: 1
+                spacing: dp(9)
+                size_hint_y: None
+                height: self.minimum_height
+                GoldCard:
+                    height: dp(105)
+                    TitleLabel:
+                        text: 'PILIH PLATFORM'
+                    Spinner:
+                        id: platform
+                        text: 'WhatsApp'
+                        values: ['WhatsApp', 'Telegram']
+                        size_hint_y: None
+                        height: dp(42)
+                GoldCard:
+                    height: dp(105)
+                    TitleLabel:
+                        text: 'PILIH NEGARA'
+                    Spinner:
+                        id: country
+                        text: 'Indonesia'
+                        values: ['Indonesia', 'Singapore', 'Malaysia']
+                        size_hint_y: None
+                        height: dp(42)
+                GoldButton:
+                    text: 'MULAI GACHA'
+                    size_hint_y: None
+                    height: dp(53)
+                    on_release: app.load_numbers()
+                GoldCard:
+                    height: dp(65)
+                    TitleLabel:
+                        text: '4 NOMOR PILIHAN'
+                BoxLayout:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: dp(300)
+                    spacing: dp(7)
+                    GoldCard:
+                        height: dp(65)
+                        Label:
+                            id: number1
+                            text: 'Nomor 1: Belum tersedia'
+                            color: 1, 1, 1, 1
+                        GoldButton:
+                            text: 'SALIN'
+                            size_hint_y: None
+                            height: dp(32)
+                            disabled: True
+                    GoldCard:
+                        height: dp(65)
+                        Label:
+                            id: number2
+                            text: 'Nomor 2: Belum tersedia'
+                            color: 1, 1, 1, 1
+                        GoldButton:
+                            text: 'SALIN'
+                            size_hint_y: None
+                            height: dp(32)
+                            disabled: True
+                    GoldCard:
+                        height: dp(65)
+                        Label:
+                            id: number3
+                            text: 'Nomor 3: Belum tersedia'
+                            color: 1, 1, 1, 1
+                        GoldButton:
+                            text: 'SALIN'
+                            size_hint_y: None
+                            height: dp(32)
+                            disabled: True
+                    GoldCard:
+                        height: dp(65)
+                        Label:
+                            id: number4
+                            text: 'Nomor 4: Belum tersedia'
+                            color: 1, 1, 1, 1
+                        GoldButton:
+                            text: 'SALIN'
+                            size_hint_y: None
+                            height: dp(32)
+                            disabled: True
+                GoldCard:
+                    height: dp(80)
+                    TitleLabel:
+                        text: 'STATUS SMS'
+                    SmallLabel:
+                        text: 'Waiting akan ditampilkan setelah nomor aktif dipilih.'
+                GoldButton:
+                    text: 'UBAH 4 NOMOR'
+                    size_hint_y: None
+                    height: dp(52)
+                    on_release: app.load_numbers()
+                GoldButton:
+                    text: 'KEMBALI KE DASHBOARD'
+                    size_hint_y: None
+                    height: dp(45)
+                    on_release: app.go('dashboard')
+
+<WalletScreen>:
+    name: 'wallet'
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(12)
+        spacing: dp(10)
+        BoxLayout:
+            size_hint_y: None
+            height: dp(48)
+            GoldButton:
+                text: '< KEMBALI'
+                size_hint_x: .35
+                on_release: app.go('dashboard')
+            TitleLabel:
+                text: 'ADMIN WALLET'
+        GoldCard:
+            height: dp(145)
+            TitleLabel:
+                text: 'SALDO ADMIN'
+            Label:
+                id: balance
+                text: 'Belum terhubung'
+                color: 1, .85, .45, 1
+                font_size: '23sp'
+            SmallLabel:
+                text: 'Saldo akan ditampilkan dari akun resmi.'
+        GoldButton:
+            text: 'PERBARUI SALDO'
+            size_hint_y: None
+            height: dp(50)
+            on_release: app.refresh_wallet()
+        GoldButton:
+            text: 'WITHDRAW'
+            size_hint_y: None
+            height: dp(50)
+            on_release: app.withdraw()
+        SmallLabel:
+            text: 'Menu ini hanya untuk akun dengan hak admin.'
+'''
+
+class LoginScreen(Screen):
+    pass
+
+class DashboardScreen(Screen):
+    pass
+
+class GachaScreen(Screen):
+    pass
+
+class WalletScreen(Screen):
+    pass
+
+
+class DanzyxApp(App):
+    def build(self):
+        self.role = None
+        self.token = None
+        self.numbers = []
+        self.root = Builder.load_string(KV)
+        return self.root
+
+    def message(self, title, message):
+        Popup(
+            title=title,
+            content=Label(text=message, color=GOLD),
+            size_hint=(.88, .38)
+        ).open()
+
+    def login(self, username, password):
+        if not username or not password:
+            self.message('Login', 'Isi username dan password terlebih dahulu.')
+            return
+
+        if not API_BASE:
+            self.message(
+                'Server belum tersedia',
+                'Login belum dapat digunakan. Server autentikasi harus dibuat terlebih dahulu.'
+            )
+            return
+
+        try:
+            response = requests.post(
+                API_BASE.rstrip('/') + '/api/login',
+                json={'username': username, 'password': password},
+                timeout=15
+            )
+            data = response.json()
+
+            if response.ok and data.get('ok') and data.get('token'):
+                self.token = data['token']
+                self.role = data.get('role', 'member')
+                self.go('dashboard')
+            else:
+                self.message('Login gagal', data.get('message', 'Akun tidak valid.'))
+        except Exception:
+            self.message('Koneksi gagal', 'Tidak dapat menghubungi server login.')
+
+    def open_admin(self):
+        from kivy.utils import platform
+        import webbrowser
+        webbrowser.open('https://t.me/DanzyxXPanel')
+
+    def go(self, screen):
+        self.root.current = screen
+
+    def logout(self):
+        self.token = None
+        self.role = None
+        self.root.current = 'login'
+
+    def open_gacha(self):
+        self.go('gacha')
+
+    def load_numbers(self):
+        if not API_BASE:
+            self.message(
+                'Belum terhubung',
+                'Daftar nomor asli belum tersedia. Hubungkan server API terlebih dahulu.'
+            )
+            return
+
+        self.message('Nomor', 'Endpoint daftar nomor harus dikonfigurasi di server.')
+
+    def open_wallet(self):
+        if self.role != 'admin':
+            self.message('Akses ditolak', 'Menu wallet hanya untuk admin.')
+            return
+        self.go('wallet')
+
+    def refresh_wallet(self):
+        if not API_BASE or not self.token:
+            self.message('Saldo', 'Server saldo belum tersambung.')
+            return
+        self.message('Saldo', 'Endpoint saldo resmi belum dikonfigurasi.')
+
+    def withdraw(self):
+        if self.role != 'admin':
+            self.message('Akses ditolak', 'Hanya admin yang dapat mengakses menu ini.')
+            return
+        self.message(
+            'Withdraw',
+            'Fitur penarikan menunggu konfirmasi dukungan resmi dari penyedia.'
         )
-        print(CYAN + f"HTTP Status: {response.status_code}")
-        print(response.text[:1500])
-    except requests.RequestException as e:
-        print(RED + f"Gagal terhubung: {e}")
-    pause()
 
-def save_numbers():
-    os.makedirs("data", exist_ok=True)
-    print("Masukkan nomor milik sendiri / yang memberi izin.")
-    print("Ketik SELESAI untuk menyimpan.")
-    numbers = []
-    while True:
-        number = input("> ").strip()
-        if number.upper() == "SELESAI":
-            break
-        if number:
-            numbers.append(number)
 
-    with open("data/numbers.txt", "w") as f:
-        f.write("\n".join(numbers))
-
-    print(GREEN + f"{len(numbers)} nomor disimpan.")
-    pause()
-
-def show_numbers():
-    path = "data/numbers.txt"
-    if not os.path.exists(path):
-        print("Belum ada daftar nomor.")
-    else:
-        with open(path) as f:
-            for i, number in enumerate(f, 1):
-                print(f"{i}. {number.strip()}")
-    pause()
-
-def menu():
-    while True:
-        clear()
-        banner()
-        print(WHITE + """
- [1] Konfigurasi API SMS resmi
- [2] Tes koneksi API
- [3] Pengaturan Proxy
- [4] Input daftar nomor
- [5] Lihat daftar nomor
- [0] Keluar
-""")
-        choice = input(GREEN + "DANZYX >> ").strip()
-
-        if choice == "1":
-            set_api()
-        elif choice == "2":
-            check_api()
-        elif choice == "3":
-            set_proxy()
-        elif choice == "4":
-            save_numbers()
-        elif choice == "5":
-            show_numbers()
-        elif choice == "0":
-            break
-        else:
-            print(RED + "Pilihan tidak tersedia.")
-            pause()
-
-if __name__ == "__main__":
-    menu()
+DanzyxApp().run()
