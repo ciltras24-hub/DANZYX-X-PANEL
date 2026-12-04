@@ -1,3 +1,8 @@
 name = "danzyx-x-panel-api"
 main = "worker/index.js"
 compatibility_date = "2026-12-04"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "danzyx-x-panel-db"
+database_id = "a67fa831-8d89-4cf4-84b3-b91f557b9f62"
