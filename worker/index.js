@@ -136,8 +136,12 @@ export default {
           WHERE username = ? AND is_active = 1
         `).bind(username).first();
 
-        if (!user || !(await verifyPassword(password, user.password_hash))) {
-          return reply({ ok: false, message: "Username atau password salah." }, 401);
+        if (!user) {
+          return reply({ ok: false, code: "ADMIN_NOT_FOUND" }, 401);
+        }
+
+        if (!(await verifyPassword(password, user.password_hash))) {
+          return reply({ ok: false, code: "PASSWORD_VERIFY_FAILED" }, 401);
         }
 
         const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
