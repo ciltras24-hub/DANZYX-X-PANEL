@@ -139,12 +139,11 @@ export default {
         if (!user) {
           return reply({ ok: false, code: "ADMIN_NOT_FOUND" }, 401);
         }
-
-if (!(await verifyPassword(password, user.password_hash))) {
+        if (!(await verifyPassword(password, user.passwor>
   const parts = user.password_hash.split("$");
   const salt = fromBase64(parts[2]);
   const expected = fromBase64(parts[3]);
-  const actual = await passwordHash(password, salt, Number(parts[1]));
+  const actual = await passwordHash(password, sal>
 
   return reply({
     ok: false,
@@ -226,11 +225,9 @@ if (!(await verifyPassword(password, user.password_hash))) {
 
       return reply({ ok: false, message: "Endpoint tidak ditemukan." }, 404);
 
-    } catch (error) {
-      return reply({
-        ok: false,
-        message: "Terjadi kesalahan pada server."
-      }, 500);
-    }
-  }
-};
+      } catch (error) {
+  return reply({
+    ok: false,
+    message: String(error?.message || error)
+  }, 500);
+}
