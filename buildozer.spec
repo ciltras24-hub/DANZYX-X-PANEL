@@ -11,7 +11,9 @@ orientation = portrait
 fullscreen = 0
 android.permissions = INTERNET
 android.archs = armeabi-v7a
-p4a.branch = develop
+android.api = 35
+android.minapi = 23
+p4a.branch = master
 
 [buildozer]
 log_level = 2
