@@ -240,7 +240,7 @@ ScreenManager:
                     Spinner:
                         id: platform
                         text: 'WhatsApp'
-                        values: ['WhatsApp', 'Telegram']
+                        values: ['WhatsApp', 'Facebook']
                         size_hint_y: None
                         height: dp(42)
                 GoldCard:
