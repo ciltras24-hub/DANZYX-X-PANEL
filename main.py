@@ -1,6 +1,8 @@
 import os
 import json
 import requests
+import random
+from kivy.core.clipboard import Clipboard
 
 from kivy.app import App
 from kivy.lang import Builder
@@ -265,10 +267,10 @@ ScreenManager:
                 BoxLayout:
                     orientation: 'vertical'
                     size_hint_y: None
-                    height: dp(300)
+                    height: dp(420)
                     spacing: dp(7)
                     GoldCard:
-                        height: dp(65)
+                        height: dp(95)
                         Label:
                             id: number1
                             text: 'Nomor 1: Belum tersedia'
@@ -276,47 +278,84 @@ ScreenManager:
                         GoldButton:
                             text: 'SALIN'
                             size_hint_y: None
-                            height: dp(32)
+                            height: dp(30)
+                            id: copy1
                             disabled: True
+                            on_release: app.copy_number(0)
+                        GoldButton:
+                            text: 'CEK SMS / OTP'
+                            size_hint_y: None
+                            height: dp(30)
+                            on_release: app.check_sms(0)
                     GoldCard:
-                        height: dp(65)
+                        height: dp(95)
                         Label:
                             id: number2
                             text: 'Nomor 2: Belum tersedia'
                             color: 1, 1, 1, 1
                         GoldButton:
+                            id: copy2
                             text: 'SALIN'
                             size_hint_y: None
-                            height: dp(32)
+                            height: dp(30)
                             disabled: True
+                            on_release: app.copy_number(1)
+                        GoldButton:
+                            text: 'CEK SMS / OTP'
+                            size_hint_y: None
+                            height: dp(30)
+                            on_release: app.check_sms(1)
                     GoldCard:
-                        height: dp(65)
+                        height: dp(95)
                         Label:
                             id: number3
                             text: 'Nomor 3: Belum tersedia'
                             color: 1, 1, 1, 1
                         GoldButton:
+                            id: copy3
                             text: 'SALIN'
                             size_hint_y: None
-                            height: dp(32)
+                            height: dp(30)
                             disabled: True
+                            on_release: app.copy_number(2)
+                        GoldButton:
+                            text: 'CEK SMS / OTP'
+                            size_hint_y: None
+                            height: dp(30)
+                            on_release: app.check_sms(2)
                     GoldCard:
-                        height: dp(65)
+                        height: dp(95)
                         Label:
                             id: number4
                             text: 'Nomor 4: Belum tersedia'
                             color: 1, 1, 1, 1
                         GoldButton:
+                            id: copy4
                             text: 'SALIN'
                             size_hint_y: None
-                            height: dp(32)
+                            height: dp(30)
                             disabled: True
+                            on_release: app.copy_number(3)
+                        GoldButton:
+                            text: 'CEK SMS / OTP'
+                            size_hint_y: None
+                            height: dp(30)
+                            on_release: app.check_sms(3)
+                GoldCard:
+                    size_hint_y: None
+                    height: dp(145)
+                    TitleLabel:
+                        text: 'HASIL SMS / OTP'
+                    SmallLabel:
+                        id: sms_result
+                        text: 'Pilih CEK SMS / OTP pada nomor yang ingin diperiksa.'
                 GoldCard:
                     height: dp(80)
                     TitleLabel:
-                        text: 'STATUS SMS'
+                        text: 'STATUS GACHA'
                     SmallLabel:
-                        text: 'Waiting akan ditampilkan setelah nomor aktif dipilih.'
+                        id: status_sms
+                        text: 'Menunggu nomor dipilih.'
                 GoldButton:
                     text: 'UBAH 4 NOMOR'
                     size_hint_y: None
@@ -442,14 +481,162 @@ class DanzyxApp(App):
         self.go('gacha')
 
     def load_numbers(self):
-        if not API_BASE:
-            self.message(
-                'Belum terhubung',
-                'Daftar nomor asli belum tersedia. Hubungkan server API terlebih dahulu.'
-            )
+        if not API_BASE or not self.token:
+            self.message("Belum terhubung", "Silakan login kembali.")
             return
 
-        self.message('Nomor', 'Endpoint daftar nomor harus dikonfigurasi di server.')
+        screen = self.root.get_screen("gacha")
+        ids = screen.ids
+
+        for i in range(1, 5):
+            ids[f"number{i}"].text = f"Nomor {i}: Memuat..."
+            ids[f"copy{i}"].disabled = True
+
+        ids.status_sms.text = "Mengambil semua nomor dari server..."
+
+        try:
+            headers = {"Authorization": "Bearer " + self.token}
+            all_numbers = []
+            last_page = 1
+
+            for page in range(1, 101):
+                response = requests.get(
+                    API_BASE.rstrip("/") + "/api/numbers",
+                    params={"page": page, "per_page": 100},
+                    headers=headers,
+                    timeout=25
+                )
+
+                data = response.json()
+
+                if not response.ok or data.get("success") is not True:
+                    raise ValueError(data.get("message", "Gagal mengambil nomor."))
+
+                page_numbers = data.get("data", [])
+                if not isinstance(page_numbers, list):
+                    raise ValueError("Format daftar nomor dari server tidak valid.")
+
+                all_numbers.extend(page_numbers)
+
+                pagination = data.get("pagination", {})
+                last_page = max(1, int(pagination.get("last_page", 1)))
+
+                if page >= last_page or not page_numbers:
+                    break
+
+            country = ids.country.text.strip().upper()
+
+            if country and country != "SEMUA NEGARA":
+                available = [
+                    item for item in all_numbers
+                    if country in str(item.get("range_name", "")).upper()
+                ]
+            else:
+                available = all_numbers
+
+            if not available:
+                self.numbers = []
+                for i in range(1, 5):
+                    ids[f"number{i}"].text = f"Nomor {i}: Tidak tersedia"
+                ids.status_sms.text = "Tidak ada nomor untuk negara ini."
+                return
+
+            self.numbers = random.sample(
+                available, min(4, len(available))
+            )
+
+            for i in range(1, 5):
+                if i <= len(self.numbers):
+                    number = str(self.numbers[i-1].get("number", ""))
+                    ids[f"number{i}"].text = f"Nomor {i}: {number}"
+                    ids[f"copy{i}"].disabled = not bool(number)
+                else:
+                    ids[f"number{i}"].text = f"Nomor {i}: Tidak tersedia"
+
+            ids.status_sms.text = (
+                f"{len(self.numbers)} nomor berhasil dimuat dari "
+                f"{len(available)} nomor tersedia. Menunggu SMS masuk."
+            )
+
+        except Exception as error:
+            self.numbers = []
+            ids.status_sms.text = "Gagal mengambil nomor."
+            for i in range(1, 5):
+                ids[f"number{i}"].text = f"Nomor {i}: Tidak tersedia"
+                ids[f"copy{i}"].disabled = True
+            self.message("Gagal mengambil nomor", str(error))
+
+    def check_sms(self, index):
+        if not self.token:
+            self.message("Sesi berakhir", "Silakan login kembali.")
+            return
+
+        if index < 0 or index >= len(self.numbers):
+            self.message("Nomor tidak tersedia", "Mulai Gacha terlebih dahulu.")
+            return
+
+        number = str(self.numbers[index].get("number", "")).strip()
+        if not number:
+            self.message("Nomor tidak tersedia", "Pilih nomor yang valid.")
+            return
+
+        ids = self.root.get_screen("gacha").ids
+        ids.sms_result.text = f"Memeriksa SMS nomor {number}..."
+
+        try:
+            response = requests.get(
+                API_BASE.rstrip("/") + "/api/messages",
+                params={"number": number, "per_page": 50},
+                headers={"Authorization": "Bearer " + self.token},
+                timeout=25
+            )
+
+            data = response.json()
+
+            if not response.ok or data.get("success") is not True:
+                raise ValueError(data.get("message", "Gagal mengambil SMS."))
+
+            messages = data.get("data", [])
+
+            if not messages:
+                ids.sms_result.text = (
+                    f"Belum ada SMS masuk untuk nomor {number}."
+                )
+                return
+
+            sms = messages[0]
+            body = str(sms.get("message", ""))
+            sender = str(sms.get("source", "Tidak diketahui"))
+            received = str(sms.get("received_at", "Tidak diketahui"))
+
+            import re
+            codes = re.findall(r"(?<!\\d)\\d{4,8}(?!\\d)", body)
+            otp = codes[0] if codes else "Tidak ditemukan"
+
+            ids.sms_result.text = (
+                f"Nomor: {number}\n"
+                f"Pengirim: {sender}\n"
+                f"OTP: {otp}\n"
+                f"Pesan: {body}\n"
+                f"Waktu: {received}"
+            )
+
+        except Exception as error:
+            ids.sms_result.text = "Gagal memeriksa SMS."
+            self.message("Pengecekan SMS gagal", str(error))
+
+    def copy_number(self, index):
+        if index < 0 or index >= len(self.numbers):
+            return
+
+        number = str(self.numbers[index].get("number", ""))
+        if not number:
+            self.message("Salin nomor", "Nomor tidak tersedia.")
+            return
+
+        Clipboard.copy(number)
+        self.message("Berhasil", "Nomor berhasil disalin.")
+
 
     def open_wallet(self):
         if self.role != 'admin':
